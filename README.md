@@ -1,61 +1,109 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# pdf-enricher — README
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## 1) Overview
+This project enables **text extraction from PDF files** and **content enrichment via the OpenAI API** (gpt-4o-mini). The output is structured JSON files containing product title, description, attributes, and features.
 
-## About Laravel
+It is implemented as:
+- **Artisan command** (CLI execution)
+- **REST API endpoint**
+- Tested with **Pest** using a FakeOpenAiClient
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 2) Requirements
+- PHP 8.3
+- Composer
+- Laravel 11
+- Extensions: `mbstring`, `json`
+- Packages:
+  - `guzzlehttp/guzzle:^8`
+  - `smalot/pdfparser:^2`
+  - (dev) `pestphp/pest`, `pestphp/pest-plugin-laravel`, `nunomaduro/collision`
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 3) Installation
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+Set `.env` parameters:
+```
+OPENAI_API_KEY=sk-your-key
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_TEMPERATURE=0.2
+OPENAI_BASE_URL=https://api.openai.com/v1/
+```
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 4) Folders
+- **public/files/** — input PDF files
+- **storage/app/enriched/** — output JSON files
 
-## Learning Laravel
+## 5) Commands
+### Artisan CLI
+```bash
+# Dry-run (no files saved)
+php artisan products:enrich-pdfs --lang=en --dry
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+# Generate JSON files in storage/app/enriched
+php artisan products:enrich-pdfs --lang=sr
+```
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### REST API
+`POST /api/enrich-pdfs`
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Body:
+```json
+{
+  "lang": "en",
+  "dry": true
+}
+```
 
-## Laravel Sponsors
+Example:
+```bash
+curl -X POST http://localhost:8000/api/enrich-pdfs \
+  -H "Content-Type: application/json" \
+  -d '{"lang":"en","dry":true}'
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## 6) Tests
+Install dev dependencies:
+```bash
+composer require --dev pestphp/pest pestphp/pest-plugin-laravel nunomaduro/collision --with-all-dependencies
+php artisan pest:install
+```
+Run tests:
+```bash
+php artisan test
+# or
+./vendor/bin/pest
+```
 
-### Premium Partners
+## 7) What was done
+- **PdfTextExtractor** — reads plain text from PDFs
+- **EnrichmentService** — sends a strict JSON prompt to the OpenAI API
+- **RunEnrichment** — orchestrates file scanning, API calls, and result saving
+- **Artisan command** and **REST API endpoint** for running the process
+- **Pest tests** with **FakeOpenAiClient** for isolated testing without real API calls
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## 8) Example output
+```json
+{
+  "scanned_files": ["example_1.pdf"],
+  "language": "en",
+  "results": [
+    {
+      "file": "example_1.pdf",
+      "language": "en",
+      "product": {
+        "title": "string",
+        "short_description": "string <= 200 chars",
+        "description": "string <= 1200 chars"
+      },
+      "attributes": [{"name":"","value":""}],
+      "features": ["feature 1", "feature 2"]
+    }
+  ]
+}
+```
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+👉 In short: This project converts PDF files into structured JSON product data, accessible via Artisan CLI or REST API, and is fully test-covered using a fake OpenAI client.
